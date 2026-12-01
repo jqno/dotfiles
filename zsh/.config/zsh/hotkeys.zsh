@@ -27,15 +27,22 @@ bindkey '^[[32;2u' insert_space # Shift-Space
 # FZF projects
 ###
 function select_project() {
-  local project=$(find ~/w ~/Dropbox/notes -maxdepth 2 -type d 2> /dev/null | sort --reverse | fzf)
+  local -a dirs
+  local d w
 
-  if [[ -n "$project" ]];
-  then
-    cd "$project"
-  fi
+  while IFS= read -r d; do
+    dirs+=("$d")
+  done < <(find ~/w ~/Dropbox/notes -maxdepth 2 -type d 2>/dev/null)
 
-  echo "\n"
+  for d in "${dirs[@]}"; do
+    [[ -d "$d/.git/worktrees" ]] || continue
+    for w in "$d"/*/.git(N); do
+      [[ -f "$w" ]] && dirs+=("$w:h")
+    done
+  done
 
+  local project=$(printf '%s\n' "${dirs[@]}" | sort -ur | fzf --tiebreak=index)
+  [[ -n "$project" ]] && cd -- "$project"
   zle reset-prompt
 }
 

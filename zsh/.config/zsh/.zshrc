@@ -15,7 +15,7 @@ load $h/ssh.sh
 
 # Must load hotkeys like this or zsh-vi-mode plugin will override them
 function zvm_after_init() {
-  load $h/hotkeys.sh
+  load $h/hotkeys.zsh
   eval "$(fzf --zsh)"
 }
 

@@ -1,0 +1,592 @@
+#!/usr/bin/env python3
+"""wit - a small helper for working with Git worktrees.
+
+A single-file Python tool (standard library only, Python 3.9+) for
+working with Git worktrees. Instead of scattering git data and worktrees
+around, it keeps a project's git directory and all of its worktrees
+together:
+
+    <project>/
+        .git/          the git data (a bare repository)
+        main/          a worktree
+        feature/       another worktree
+
+All worktrees share the one `.git`, so branches, remotes and objects are
+shared. `wit` is a subprocess and can't change your shell's directory, so
+the commands that relocate you print a path and a small shell function
+does the `cd`.
+
+Requirements
+------------
+
+- Python 3.9 or newer
+- Git
+
+Setup
+-----
+
+Put the script on your `PATH`::
+
+    chmod +x wit
+    ln -s "$PWD/wit" ~/.local/bin/wit   # any directory on PATH
+
+To have the commands that print a path (`co`, `mv`, `rm`, `fix`) also `cd`
+your shell, add this function to `~/.bashrc` or `~/.zshrc`::
+
+    wit() {
+        local out
+        out=$(command wit "$@") || return $?
+        [[ -d "$out" ]] && cd "$out"
+    }
+
+Usage
+-----
+
+::
+
+    wit <command> [<args>]
+
+    Commands:
+      clone <repository>         clone a repository into a project
+      co <worktree> [<branch>]   check out a branch into a worktree
+      mv <worktree> <new-name>   rename a worktree
+      rm <worktree>              remove a worktree
+      fix [-f] [<worktree>]      turn a normal clone into a project
+
+Commands
+--------
+
+`wit clone <repository>`
+    Clone `<repository>` into a project directory named after it, and
+    check out the default branch as the first worktree. Run this from
+    outside any existing git repository; `wit` refuses to nest a project
+    inside another one.
+
+`wit co <worktree> [<branch>]`
+    Check out a branch into the worktree named `<worktree>`. With a
+    branch, the worktree is created -- reusing the branch if it exists,
+    creating it if not. With only a worktree name, the worktree must
+    already exist and its path is printed. Worktree names map to a single
+    directory, so they can't contain "/".
+
+`wit mv <worktree> <new-name>`
+    Rename a worktree, moving its directory from the old name to the new
+    one. The branch is unaffected. Like the other names, the new one must
+    map to a single directory. It refuses when the new name is already
+    taken, and prints the worktree's new path.
+
+`wit rm <worktree>`
+    Remove a worktree, but only if it has no changes. It refuses to
+    remove the worktree you are currently in, and prints the project root
+    so your shell can `cd` out.
+
+`wit fix [-f] [<worktree>]`
+    Convert an existing normal clone into a wit project, in place. Run it
+    from the clone's root, which must be clean. Ignored files are listed
+    and then deleted only with `-f`. The worktree is named after the
+    current branch unless a name is given. Submodules are not supported.
+
+Rules
+-----
+
+- Run `flake8 wit` after every change and fix any issues it reports.
+- Target Python 3.9 and the standard library only; no dependencies and
+  no pip.
+- Prefix user-facing error messages with a relevant emoji instead of
+  `wit:`. Keep `usage:` lines plain.
+"""
+
+import os
+import subprocess
+import sys
+
+
+def git(*args):
+    """Run `git` with the given arguments.
+
+    Returns a tuple of (returncode, output), where output is the combined
+    standard output and standard error as text.
+    """
+    result = subprocess.run(
+        ("git",) + args,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
+    return result.returncode, result.stdout.decode()
+
+
+def git_checked(*args):
+    """Run `git`, reporting its output when it fails.
+
+    Returns a tuple of (returncode, output), like `git`, but writes the
+    output to stderr on a non-zero exit instead of leaving it to the
+    caller. Use this when failure is unexpected and only the output on
+    success matters.
+    """
+    code, out = git(*args)
+    if code != 0:
+        sys.stderr.write(out)
+    return code, out
+
+
+def error(message):
+    """Report a user-facing error and return the exit code 1.
+
+    wit's error messages conventionally start with a relevant emoji.
+    """
+    sys.stderr.write(message + "\n")
+    return 1
+
+
+def print_path(path):
+    """Print `path` on stdout, as the `cd` contract expects."""
+    sys.stdout.write(path + "\n")
+
+
+def project_name(url):
+    """Derive a project directory name from a remote URL, as git does."""
+    name = url.rstrip("/")
+    if name.endswith(".git"):
+        name = name[:-4]
+    # Handle both scp-like (git@host:user/repo) and URL forms.
+    name = name.rsplit("/", 1)[-1]
+    name = name.rsplit(":", 1)[-1]
+    return name
+
+
+def check_worktree_name(name):
+    """Return an error message if `name` is not a valid worktree name.
+
+    A worktree name maps to a single directory in the project root, so it
+    must not contain a "/". Empty names, "." and ".." are rejected too.
+    """
+    if "/" in name or name in ("", ".", ".."):
+        return "🚫 invalid worktree name %r" % name
+    return None
+
+
+def find_project():
+    """Locate the git repository for the current directory.
+
+    Works from anywhere inside a repository: the project root (which holds
+    the `.git` directory) or any of its worktrees.
+
+    Returns a tuple of (project_root, git_dir) with absolute paths, or None
+    when the current directory is not inside a git repository. This does not
+    check that the repository is a wit project; see `is_wit_project`.
+    """
+    code, out = git("rev-parse", "--git-common-dir")
+    if code != 0:
+        return None
+    git_dir = os.path.abspath(out.strip())
+    return os.path.dirname(git_dir), git_dir
+
+
+def is_wit_project(git_dir):
+    """Return True if `git_dir` is the git directory of a wit project.
+
+    A wit project's git directory is bare: the working trees live in sibling
+    directories rather than next to the git data. `git_dir` is the common git
+    directory, so this works from inside a linked worktree too, where a plain
+    `git rev-parse --is-bare-repository` would report false.
+    """
+    code, out = git(
+        "--git-dir=" + git_dir, "rev-parse", "--is-bare-repository"
+    )
+    return code == 0 and out.strip() == "true"
+
+
+def current_worktree():
+    """Return the absolute path of the current worktree, or None.
+
+    Returns None when the current directory is not inside a worktree (for
+    example when it is the project root, whose git directory is bare).
+    """
+    code, out = git("rev-parse", "--show-toplevel")
+    if code != 0:
+        return None
+    return os.path.realpath(out.strip())
+
+
+def worktree_exists(git_dir, path):
+    """Return True if `path` is a worktree registered with the repository."""
+    code, out = git("--git-dir=" + git_dir, "worktree", "list", "--porcelain")
+    if code != 0:
+        return False
+    target = os.path.realpath(path)
+    for line in out.splitlines():
+        if line.startswith("worktree "):
+            if os.path.realpath(line[len("worktree "):]) == target:
+                return True
+    return False
+
+
+def add_worktree(git_dir, worktree, branch):
+    """Check out `branch` into a new worktree, creating the branch if needed.
+
+    Returns a shell-style exit code, reporting git's output on failure.
+    """
+    code, _ = git(
+        "--git-dir=" + git_dir,
+        "rev-parse",
+        "--verify",
+        "--quiet",
+        "refs/heads/" + branch,
+    )
+    if code == 0:
+        args = ("worktree", "add", worktree, branch)
+    else:
+        args = ("worktree", "add", "-b", branch, worktree)
+
+    code, _ = git_checked("--git-dir=" + git_dir, *args)
+    return code
+
+
+def worktree_status(path):
+    """Return (modified, ignored) path lists for the worktree at `path`.
+
+    `modified` holds tracked and untracked changes, `ignored` holds ignored
+    paths. Returns None, after printing git's output, when git fails.
+    """
+    code, out = git_checked("-C", path, "status", "--porcelain", "--ignored")
+    if code != 0:
+        return None
+    modified = []
+    ignored = []
+    for line in out.splitlines():
+        if line[:2] == "!!":
+            ignored.append(line[3:])
+        else:
+            modified.append(line)
+    return modified, ignored
+
+
+def clone(url):
+    """Clone a remote into a grouped project directory.
+
+    The project is created inside the current directory, so this refuses to
+    run from inside an existing git repository, where the new project would
+    be nested inside another working tree.
+
+    The layout is:
+
+        <project>/
+            .git/           the git directory
+            <branch>/       a worktree checked out on the default branch
+
+    Returns a shell-style exit code.
+    """
+    code, _ = git("rev-parse", "--git-dir")
+    if code == 0:
+        return error("🚫 already inside a git repository; clone from outside")
+
+    name = project_name(url)
+    git_dir = os.path.join(name, ".git")
+
+    code, _ = git_checked("clone", "--bare", url, git_dir)
+    if code != 0:
+        return code
+
+    code, out = git_checked(
+        "--git-dir=" + git_dir, "symbolic-ref", "--short", "HEAD"
+    )
+    if code != 0:
+        return code
+    branch = out.strip()
+
+    return add_worktree(git_dir, os.path.join(name, branch), branch)
+
+
+def locate_worktree(name):
+    """Resolve a worktree `name` within the current project.
+
+    Returns a tuple of (project_root, git_dir, path), or None after
+    reporting an error when the name is invalid or the current directory
+    is not inside a wit project.
+    """
+    problem = check_worktree_name(name)
+    if problem is not None:
+        error(problem)
+        return None
+    found = find_project()
+    if found is None:
+        error("📂 not inside a wit project")
+        return None
+    project_root, git_dir = found
+    if not is_wit_project(git_dir):
+        error(
+            "📂 %s is a git repository, not a wit project; "
+            "run 'wit fix' there to convert it" % project_root
+        )
+        return None
+    return project_root, git_dir, os.path.join(project_root, name)
+
+
+def co(worktree, branch=None):
+    """Check out a branch into a new worktree named `worktree`.
+
+    The worktree name and the branch name are independent. A worktree name
+    must not contain a "/", since it maps to a single directory in the
+    project root.
+
+    With only a worktree name, the worktree must already exist (the branch
+    is then unnecessary). With a branch too, the worktree is created: the
+    branch is checked out if it exists, and created if it does not.
+
+    On success, prints the worktree's absolute path to stdout (so it can be
+    used as `cd "$(wit co ...)"`).
+
+    Returns a shell-style exit code.
+    """
+    located = locate_worktree(worktree)
+    if located is None:
+        return 1
+    _, git_dir, path = located
+
+    if branch is None:
+        if worktree_exists(git_dir, path):
+            print_path(path)
+            return 0
+        return error("🌿 no worktree %r; a branch is required" % worktree)
+
+    if worktree_exists(git_dir, path):
+        return error("🌳 worktree %r already exists" % worktree)
+
+    code = add_worktree(git_dir, path, branch)
+    if code == 0:
+        print_path(path)
+    return code
+
+
+def mv(worktree, new_name):
+    """Rename a worktree to `new_name`.
+
+    The worktree directory is moved and its branch is unaffected. The new
+    name maps to a single directory in the project root, like any other
+    worktree name, and must not already be taken.
+
+    On success, prints the worktree's new absolute path to stdout (so it
+    can be used as `cd "$(wit mv ...)"`).
+
+    Returns a shell-style exit code.
+    """
+    problem = check_worktree_name(new_name)
+    if problem is not None:
+        return error(problem)
+    located = locate_worktree(worktree)
+    if located is None:
+        return 1
+    project_root, git_dir, path = located
+
+    if not worktree_exists(git_dir, path):
+        return error("🔍 no worktree %r" % worktree)
+
+    new_path = os.path.join(project_root, new_name)
+    if worktree_exists(git_dir, new_path):
+        return error("🌳 worktree %r already exists" % new_name)
+    if os.path.lexists(new_path):
+        return error("🚫 %r already exists" % new_name)
+
+    code, _ = git_checked(
+        "--git-dir=" + git_dir, "worktree", "move", path, new_path
+    )
+    if code != 0:
+        return code
+    print_path(new_path)
+    return 0
+
+
+def rm(worktree):
+    """Remove a worktree, but only if it has no changes.
+
+    On success, prints the project root to stdout so it can be used as
+    `cd "$(wit rm ...)"` (a subprocess can't change the caller's shell
+    directory; the cd must happen in the caller).
+
+    Returns a shell-style exit code.
+    """
+    located = locate_worktree(worktree)
+    if located is None:
+        return 1
+    project_root, git_dir, path = located
+
+    if not worktree_exists(git_dir, path):
+        return error("🔍 no worktree %r" % worktree)
+
+    if current_worktree() == os.path.realpath(path):
+        return error(
+            "🙅 can't remove the current worktree; cd to %s first"
+            % project_root
+        )
+
+    status = worktree_status(path)
+    if status is None:
+        return 1
+    modified, _ = status
+    if modified:
+        return error(
+            "⚠️ worktree %r has changes; not removing" % worktree
+        )
+
+    code, _ = git_checked("--git-dir=" + git_dir, "worktree", "remove", path)
+    if code != 0:
+        return code
+    print_path(project_root)
+    return 0
+
+
+def fix(worktree=None, force=False):
+    """Turn a normal clone into a worktree-ready project.
+
+    The working tree must be clean: the conversion deletes it and checks the
+    branch out again as a new worktree. Ignored files are deleted too, but
+    only with `force`; without it they are listed and the command stops.
+
+    The worktree is named after the branch unless `worktree` is given. A name
+    is required when the branch is not a valid worktree name (for example
+    when it contains a "/").
+
+    On success, prints the new worktree's absolute path to stdout.
+
+    Returns a shell-style exit code.
+    """
+    found = find_project()
+    if found is None:
+        return error("📂 not inside a git repository")
+    project_root, git_dir = found
+
+    code, out = git("rev-parse", "--is-bare-repository")
+    if code == 0 and out.strip() == "true":
+        return error("✅ already a worktree-ready project")
+
+    code, out = git_checked("rev-parse", "--show-toplevel")
+    if code != 0:
+        return code
+    if os.path.realpath(os.getcwd()) != os.path.realpath(out.strip()):
+        return error("📂 run fix from the project root")
+
+    code, out = git("symbolic-ref", "--short", "HEAD")
+    if code != 0:
+        return error("🌿 HEAD is detached; fix needs a branch")
+    branch = out.strip()
+
+    code, _ = git("rev-parse", "--verify", "--quiet", "HEAD")
+    if code != 0:
+        return error("🌱 repository has no commits yet")
+
+    _, out = git("submodule", "status")
+    if out.strip():
+        return error("📦 submodules are not supported")
+
+    if worktree is None:
+        if check_worktree_name(branch) is None:
+            worktree = branch
+        else:
+            return error(
+                "🚫 branch %r is not a valid worktree name; "
+                "pass one as an argument" % branch
+            )
+    else:
+        problem = check_worktree_name(worktree)
+        if problem is not None:
+            return error(problem)
+
+    status = worktree_status(project_root)
+    if status is None:
+        return 1
+    modified, ignored = status
+    if modified:
+        return error(
+            "🧹 working tree has changes; commit or stash them first"
+        )
+    if ignored and not force:
+        sys.stderr.write("🧹 these ignored files would be deleted:\n")
+        for name in ignored:
+            sys.stderr.write("  %s\n" % name)
+        return error("use 'wit fix -f' to delete them")
+
+    code, _ = git_checked("rm", "-r", "--quiet", "--ignore-unmatch", ".")
+    if code != 0:
+        return code
+    code, _ = git_checked("clean", "-ffdxq")
+    if code != 0:
+        return code
+
+    git("config", "core.bare", "true")
+    git("config", "--unset", "core.worktree")
+
+    path = os.path.join(project_root, worktree)
+    code = add_worktree(git_dir, path, branch)
+    if code == 0:
+        print_path(path)
+    return code
+
+
+USAGE = """usage: wit <command> [<args>]
+
+Commands:
+  clone <repository>         clone a repository into a project
+  co <worktree> [<branch>]   check out a branch into a worktree
+  mv <worktree> <new-name>   rename a worktree
+  rm <worktree>              remove a worktree
+  fix [-f] [<worktree>]      turn a normal clone into a project
+"""
+
+
+def usage():
+    """Print the top-level usage message to stderr."""
+    sys.stderr.write(USAGE)
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        usage()
+        return 1 if not argv else 0
+
+    command, args = argv[0], argv[1:]
+    if command == "clone":
+        if len(args) != 1:
+            sys.stderr.write("usage: wit clone <repository>\n")
+            return 1
+        return clone(args[0])
+    if command == "co":
+        if len(args) == 1:
+            return co(args[0])
+        if len(args) == 2:
+            return co(args[0], args[1])
+        sys.stderr.write(
+            "usage: wit co <worktree> [<branch>]\n"
+        )
+        return 1
+    if command == "mv":
+        if len(args) != 2:
+            sys.stderr.write("usage: wit mv <worktree> <new-name>\n")
+            return 1
+        return mv(args[0], args[1])
+    if command == "rm":
+        if len(args) != 1:
+            sys.stderr.write("usage: wit rm <worktree>\n")
+            return 1
+        return rm(args[0])
+    if command == "fix":
+        force = False
+        worktree = None
+        for arg in args:
+            if arg in ("-f", "--force"):
+                force = True
+            elif worktree is None:
+                worktree = arg
+            else:
+                sys.stderr.write(
+                    "usage: wit fix [-f] [<worktree>]\n"
+                )
+                return 1
+        return fix(worktree, force)
+
+    return error(
+        "❓ %r is not a wit command; run 'wit --help' for usage" % command
+    )
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

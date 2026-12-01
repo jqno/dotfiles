@@ -38,6 +38,7 @@ truncate_to_repo = false
 [git_branch]
 format = '[ $branch(:$remote_branch)]($style)'
 style = 'fg:#252525 bg:#70b433'
+ignore_bare_repo = true
 
 [git_status]
 format = '[ $all_status$ahead_behind]($style)'

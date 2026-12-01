@@ -89,13 +89,18 @@ function dockerarmageddon {
   docker rmi -f $(docker images -qa)
 }
 
-# mcd
 function mcd() {
   mkdir -p -- "$1" && cd -P -- "$1"
 }
 
 function repeatUntilFail() {
   while "$@"; do :; done
+}
+
+wit() {
+    local out
+    out=$(command wit "$@") || return $?
+    [[ -d "$out" ]] && cd "$out"
 }
 
 # Linux-specific aliases
