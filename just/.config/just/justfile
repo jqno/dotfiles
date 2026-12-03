@@ -8,6 +8,8 @@ build_system := \
     else if path_exists('build.gradle') == 'true' { 'gradle' } \
     else if path_exists('build.gradle.kts') == 'true' { 'gradle' } \
     else if path_exists('build.sbt') == 'true' { 'sbt' } \
+    else if path_exists('go.mod') == 'true' { 'go' } \
+    else if path_exists('go.work') == 'true' { 'go' } \
     else if path_exists('package.json') == 'true' { 'npm' } \
     else { 'unknown' }
 
@@ -29,6 +31,7 @@ clean:
     else if build_system == 'gradle' { 'gradle clean' } \
     else if build_system == 'gradle-wrapper' { './gradlew clean' } \
     else if build_system == 'sbt' { 'sbt --client clean' } \
+    else if build_system == 'go' { 'go clean ./... && go clean -testcache' } \
     else if build_system == 'npm' { 'npm clean' } \
     else { fail } \
     }}
@@ -43,6 +46,7 @@ compile:
     else if build_system == 'gradle' { 'gradle testClasses' } \
     else if build_system == 'gradle-wrapper' { './gradlew testClasses' } \
     else if build_system == 'sbt' { 'sbt --client Test/compile' } \
+    else if build_system == 'go' { 'go build ./...' } \
     else if build_system == 'npm' { 'npm run build' } \
     else { fail } \
     }}
@@ -54,6 +58,7 @@ test:
     else if build_system == 'gradle' { 'gradle test' } \
     else if build_system == 'gradle-wrapper' { './gradlew test' } \
     else if build_system == 'sbt' { 'sbt --client test' } \
+    else if build_system == 'go' { 'go test ./...' } \
     else if build_system == 'npm' { 'npm test' } \
     else { fail } \
     }}
@@ -65,6 +70,7 @@ verify:
     else if build_system == 'gradle' { 'gradle check' } \
     else if build_system == 'gradle-wrapper' { './gradlew check' } \
     else if build_system == 'sbt' { 'sbt --client test' } \
+    else if build_system == 'go' { 'go vet ./... && go test ./...' } \
     else if build_system == 'npm' { 'npm test' } \
     else { fail } \
     }}
@@ -76,6 +82,7 @@ format:
     else if build_system == 'gradle' { 'gradle spotlessApply' } \
     else if build_system == 'gradle-wrapper' { './gradlew spotlessApply' } \
     else if build_system == 'sbt' { 'sbt --client scalafmtAll' } \
+    else if build_system == 'go' { 'go fmt ./...' } \
     else if build_system == 'npm' { 'npm run format' } \
     else { fail } \
     }}
@@ -87,6 +94,7 @@ dependencies:
     else if build_system == 'gradle' { 'gradle dependencies' } \
     else if build_system == 'gradle-wrapper' { './gradlew dependencies' } \
     else if build_system == 'sbt' { 'sbt --client dependencyTree' } \
+    else if build_system == 'go' { 'go list -m all' } \
     else if build_system == 'npm' { 'npm list --all' } \
     else { fail } \
     }}
