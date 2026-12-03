@@ -1,6 +1,6 @@
 initscript {
     repositories { gradlePluginPortal() }
-    dependencies { classpath("io.github.ag-libs:lathe-gradle-plugin:0.3.1") }
+    dependencies { classpath("io.github.ag-libs:lathe-gradle-plugin:0.4.0") }
 }
 
 settingsEvaluated {
