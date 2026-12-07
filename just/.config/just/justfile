@@ -46,7 +46,7 @@ compile:
     else if build_system == 'gradle' { 'gradle testClasses' } \
     else if build_system == 'gradle-wrapper' { './gradlew testClasses' } \
     else if build_system == 'sbt' { 'sbt --client Test/compile' } \
-    else if build_system == 'go' { 'go build ./...' } \
+    else if build_system == 'go' { 'go build .' } \
     else if build_system == 'npm' { 'npm run build' } \
     else { fail } \
     }}
