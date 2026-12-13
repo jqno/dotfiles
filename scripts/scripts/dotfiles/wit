@@ -49,6 +49,7 @@ Usage
     Commands:
       clone <repository>         clone a repository into a project
       co <worktree> [<branch>]   check out a branch into a worktree
+      switch <branch>            create a branch off origin's default branch
       mv <worktree> <new-name>   rename a worktree
       rm <worktree>              remove a worktree
       fix [-f] [<worktree>]      turn a normal clone into a project
@@ -68,6 +69,11 @@ Commands
     creating it if not. With only a worktree name, the worktree must
     already exist and its path is printed. Worktree names map to a single
     directory, so they can't contain "/".
+
+`wit switch <branch>`
+    Fetch from origin, then create `<branch>` off origin's default branch
+    (master or main) without setting up tracking. Run it from the project
+    root or any of its worktrees.
 
 `wit mv <worktree> <new-name>`
     Rename a worktree, moving its directory from the old name to the new
@@ -242,6 +248,36 @@ def add_worktree(git_dir, worktree, branch):
     return code
 
 
+def origin_default_branch(git_dir):
+    """Return the name of origin's default branch, or None.
+
+    git records a remote `HEAD` as `refs/remotes/origin/HEAD`, but a wit
+    project's git directory is bare and has no remote-tracking refs, so we
+    ask the remote directly with `ls-remote --symref`. Falls back to
+    whichever of `master` or `main` exists on the remote.
+    """
+    code, out = git(
+        "--git-dir=" + git_dir, "ls-remote", "--symref", "origin", "HEAD"
+    )
+    if code == 0:
+        for line in out.splitlines():
+            if line.startswith("ref:"):
+                ref = line.split()[1]
+                return ref.rsplit("/", 1)[-1]
+    code, out = git("--git-dir=" + git_dir, "ls-remote", "--heads", "origin")
+    if code != 0:
+        return None
+    heads = set()
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) == 2:
+            heads.add(parts[1].rsplit("/", 1)[-1])
+    for candidate in ("master", "main"):
+        if candidate in heads:
+            return candidate
+    return None
+
+
 def worktree_status(path):
     """Return (modified, ignored) path lists for the worktree at `path`.
 
@@ -355,6 +391,59 @@ def co(worktree, branch=None):
     code = add_worktree(git_dir, path, branch)
     if code == 0:
         print_path(path)
+    return code
+
+
+def switch(branch):
+    """Create `branch` off origin's default branch.
+
+    Fetches from origin, then branches `branch` off origin's default branch
+    (master or main) without setting up tracking, so the new branch is a
+    plain local branch. Run this from the project root or any of its
+    worktrees.
+
+    Returns a shell-style exit code.
+    """
+    found = find_project()
+    if found is None:
+        return error("📂 not inside a wit project")
+    _, git_dir = found
+    if not is_wit_project(git_dir):
+        return error("📂 not inside a wit project")
+    if current_worktree() is None:
+        return error("🌿 run switch from a worktree, not the project root")
+
+    code, _ = git_checked("--git-dir=" + git_dir, "fetch", "origin")
+    if code != 0:
+        return code
+
+    default = origin_default_branch(git_dir)
+    if default is None:
+        return error("🌿 can't find origin's default branch")
+
+    # A wit project's bare git directory has no remote-tracking refs, so
+    # materialize the one the switch needs.
+    ref = "refs/remotes/origin/" + default
+    code, _ = git_checked(
+        "--git-dir=" + git_dir, "rev-parse", "--verify", "--quiet", ref
+    )
+    if code != 0:
+        code, _ = git_checked(
+            "--git-dir=" + git_dir,
+            "fetch",
+            "origin",
+            default + ":" + ref,
+        )
+        if code != 0:
+            return code
+
+    code, _ = git_checked(
+        "switch",
+        "-c",
+        branch,
+        "--no-track",
+        "origin/" + default,
+    )
     return code
 
 
@@ -527,6 +616,7 @@ USAGE = """usage: wit <command> [<args>]
 Commands:
   clone <repository>         clone a repository into a project
   co <worktree> [<branch>]   check out a branch into a worktree
+  switch <branch>            create a branch off origin's default branch
   mv <worktree> <new-name>   rename a worktree
   rm <worktree>              remove a worktree
   fix [-f] [<worktree>]      turn a normal clone into a project
@@ -563,6 +653,11 @@ def main(argv):
             sys.stderr.write("usage: wit mv <worktree> <new-name>\n")
             return 1
         return mv(args[0], args[1])
+    if command == "switch":
+        if len(args) != 1:
+            sys.stderr.write("usage: wit switch <branch>\n")
+            return 1
+        return switch(args[0])
     if command == "rm":
         if len(args) != 1:
             sys.stderr.write("usage: wit rm <worktree>\n")
