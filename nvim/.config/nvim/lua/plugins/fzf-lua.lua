@@ -24,7 +24,11 @@ return {
                 }
             },
             defaults = {
-                formatter = 'path.filename_first'
+                formatter = 'path.filename_first',
+                fzf_opts = {
+                    ['--no-hscroll'] = true,
+                    ['--ellipsis'] = '…'
+                }
             },
             grep = {
                 input_prompt = 'Grep ❯ ',
