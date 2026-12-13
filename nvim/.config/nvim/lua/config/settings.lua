@@ -29,7 +29,8 @@ function This.setup()
     vim.opt.scrolloff = 3
     vim.opt.shiftround = true
     vim.opt.shiftwidth = default_indent
-    vim.opt.shortmess = vim.opt.shortmess - 'F' + 'c'
+    vim.opt.shortmess = vim.opt.shortmess - 'F'
+    vim.opt.shortmess = vim.opt.shortmess + 'c'
     vim.opt.showmode = false
     vim.opt.sidescrolloff = 5
     vim.opt.signcolumn = 'yes'
