@@ -32,7 +32,7 @@ function select_project() {
 
   while IFS= read -r d; do
     dirs+=("$d")
-  done < <(find ~/w ~/Dropbox/notes -maxdepth 2 -type d 2>/dev/null)
+  done < <(find ~/w ~/Nextcloud/notes -maxdepth 2 -type d 2>/dev/null)
 
   for d in "${dirs[@]}"; do
     [[ -d "$d/.git/worktrees" ]] || continue
