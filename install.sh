@@ -35,6 +35,7 @@ stow just
 stow kitty
 stow linters
 stow maven
+stow nono
 stow nvim
 stow podman
 stow sbt
