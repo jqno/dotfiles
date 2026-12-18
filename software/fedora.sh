@@ -29,6 +29,11 @@ sudo dnf --assumeyes install wl-clipboard
 sudo dnf --assumeyes install zsh
 
 
+# FZF
+# It's so core to various aspects of my workflow that it's good to install natively rather than through Brew
+sudo dnf --assumeyes install fzf
+
+
 # Fonts
 sudo dnf --assumeyes install fira-code-fonts
 sudo dnf --assumeyes install fontawesome5-fonts-all
@@ -46,3 +51,8 @@ sudo dnf --assumeyes install mkvtoolnix
 # Homelab
 sudo dnf --assumeyes install ansible
 sudo dnf --assumeyes install ansible-lint
+
+
+# jqno/catapult
+sudo dnf --assumeyes install cldr-emoji-annotation
+sudo dnf --assumeyes install unicode-emoji
