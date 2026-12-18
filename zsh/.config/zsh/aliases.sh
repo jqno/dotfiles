@@ -20,9 +20,6 @@ alias MAN='command man'
 man() {
   tldr "$1" || command man "$1"
 }
-die() {
-  kill "$(ps -A | fzf --prompt='Select process to kill: ' | awk '{print $1}')"
-}
 
 # Vim
 alias vim=nvim
