@@ -14,5 +14,28 @@
     "read": [
       "~/.m2"
     ]
+  },
+  "network": {
+    "allow_domain": [
+      "formulae.brew.sh",
+      "models.opencode.ai",
+      "api.greenpt.ai"
+    ],
+    "block": false,
+    "approval_backends": {
+      "review": {
+        "type": "terminal",
+        "timeout_secs": 60
+      }
+    },
+    "approval_defaults": {
+      "backend": "review"
+    }
+  },
+  "linux": {
+    "isolate": {
+      "network": true,
+      "loopback": true
+    }
   }
 }
