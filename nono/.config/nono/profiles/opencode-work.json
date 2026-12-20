@@ -1,0 +1,45 @@
+{
+  "extends": [
+    "opencode-base"
+  ],
+  "meta": {
+    "name": "opencode-work"
+  },
+  "filesystem": {
+    "allow": [
+      "~/.local/share/opencode-work",
+      "~/.local/state/opencode-work"
+    ],
+    "read": [
+      "~/.config/opencode-work"
+    ]
+  },
+  "network": {
+    "allow_domain": [
+      "api.githubcopilot.com",
+      "api.business.githubcopilot.com",
+      "api.enterprise.githubcopilot.com",
+      "copilot-proxy.githubusercontent.com",
+      "github.com",
+      "api.github.com",
+      "dhlparcel.pe.jfrog.io"
+    ],
+    "deny_domain": [
+      "greenpt.ai",
+      "*.greenpt.ai"
+    ]
+  },
+  "environment": {
+    "deny_vars": [
+      "GREENPT_*"
+    ],
+    "set_vars": {
+      "XDG_DATA_HOME": "$HOME/.local/share/opencode-work",
+      "XDG_STATE_HOME": "$HOME/.local/state/opencode-work",
+      "OPENCODE_CONFIG_DIR": "$HOME/.config/opencode-work",
+      "OPENCODE_CONFIG": "$HOME/.config/opencode-work/opencode.json",
+      "OPENCODE_DISABLE_PROJECT_CONFIG": "1",
+      "OPENCODE_CLI_CONFIG_CONTENT": "{\"theme\":{\"name\":\"opencode\",\"mode\":\"dark\"}}"
+    }
+  }
+}

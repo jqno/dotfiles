@@ -1,7 +1,9 @@
 {
-  "extends": "nolabs-ai/opencode",
+  "extends": [
+    "nolabs-ai/opencode"
+  ],
   "meta": {
-    "name": "opencode-local"
+    "name": "opencode-base"
   },
   "groups": {
     "include": []
@@ -14,12 +16,14 @@
     "read": [
       "~/.m2"
     ]
+    "allow_file": [
+      "~/.sdkman/candidates/java/current/bin/java"
+    ],
   },
   "network": {
     "allow_domain": [
-      "formulae.brew.sh",
       "models.opencode.ai",
-      "api.greenpt.ai"
+      "formulae.brew.sh"
     ],
     "block": false,
     "approval_backends": {

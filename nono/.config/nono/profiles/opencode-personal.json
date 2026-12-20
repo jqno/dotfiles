@@ -1,0 +1,44 @@
+{
+  "extends": [
+    "opencode-base"
+  ],
+  "meta": {
+    "name": "opencode-personal",
+  },
+  "filesystem": {
+    "allow": [
+      "~/.local/share/opencode-personal",
+      "~/.local/state/opencode-personal"
+    ],
+    "read": [
+      "~/.config/opencode-personal"
+    ],
+  },
+  "network": {
+    "allow_domain": [
+      "api.greenpt.ai",
+      "repo.maven.apache.org",
+      "repo1.maven.org"
+    ],
+    "deny_domain": [
+      "*.githubcopilot.com",
+      "copilot-proxy.githubusercontent.com"
+    ]
+  },
+  "environment": {
+    "deny_vars": [
+      "GH_TOKEN",
+      "GITHUB_TOKEN",
+      "COPILOT_*"
+    ],
+    "case_insensitive_vars": false,
+    "set_vars": {
+      "OPENCODE_DISABLE_PROJECT_CONFIG": "1",
+      "OPENCODE_CLI_CONFIG_CONTENT": "{\"theme\":{\"name\":\"matrix\",\"mode\":\"dark\"}}",
+      "OPENCODE_CONFIG": "$HOME/.config/opencode-personal/opencode.json",
+      "OPENCODE_CONFIG_DIR": "$HOME/.config/opencode-personal",
+      "XDG_STATE_HOME": "$HOME/.local/state/opencode-personal",
+      "XDG_DATA_HOME": "$HOME/.local/share/opencode-personal"
+    }
+  }
+}

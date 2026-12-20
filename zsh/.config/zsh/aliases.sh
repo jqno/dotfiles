@@ -31,10 +31,8 @@ alias git='noglob git'   # So we can type `git add *Test*` instead of `git add "
 alias pr='gh pr view --web || gh pr create --web'
 alias github='gh browse'
 
-# Sandboxed OpenCode
-opencode() {
-  nono run --profile opencode-local --allow-cwd -- opencode --standalone
-}
+# Sandboxed OpenCode, one identity per context (work = Copilot, home = hobby vendor)
+alias opencode='opencode-context.sh'
 
 # Java
 alias pitest='mvn clean test org.pitest:pitest-maven:mutationCoverage'
