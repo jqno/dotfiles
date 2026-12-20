@@ -23,6 +23,7 @@
     "read": [
       "$WORKDIR/../.git", // Git worktrees
       "$HOME/dotfiles/just",
+      "$HOME/dotfiles/opencode",
 
       // Java
       "$HOME/.m2",

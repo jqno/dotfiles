@@ -37,6 +37,7 @@ stow linters
 stow maven
 stow nono
 stow nvim
+stow opencode
 stow podman
 stow sbt
 stow starship
