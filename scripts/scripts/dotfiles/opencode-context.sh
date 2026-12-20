@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run OpenCode sandboxed, one identity per context (work = Copilot, personal = hobby vendor).
 set -u
-WORK_ROOT="$HOME/w/work"
+WORK_ROOT="$HOME/w/dhl"
 HOME_ROOT="$HOME/w/personal"
 
 dir=$(realpath -- "$PWD") || exit 1

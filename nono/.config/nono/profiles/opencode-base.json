@@ -12,18 +12,31 @@
     "access": "readwrite"
   },
   "filesystem": {
-    "allow": [],
-    "read": [
-      "~/.m2"
-    ]
-    "allow_file": [
-      "~/.sdkman/candidates/java/current/bin/java"
+    "allow": [
+      "/tmp",
+
+      // Scala
+      "$HOME/.ivy2",
+      "$HOME/.sbt",
+      "/run/user/1000" // SBT creates a file `.sbt` here
     ],
+    "read": [
+      "$WORKDIR/../.git", // Git worktrees
+      "$HOME/dotfiles/just",
+
+      // Java
+      "$HOME/.m2",
+      "$HOME/.mvn",
+      "$HOME/.sdkman",
+
+      // Scala
+      "$HOME/dotfiles/sbt"
+    ]
   },
   "network": {
     "allow_domain": [
       "models.opencode.ai",
-      "formulae.brew.sh"
+      "formulae.brew.sh" // Homebrew
     ],
     "block": false,
     "approval_backends": {

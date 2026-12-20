@@ -7,11 +7,11 @@
   },
   "filesystem": {
     "allow": [
-      "~/.local/share/opencode-personal",
-      "~/.local/state/opencode-personal"
+      "$HOME/.local/share/opencode-personal",
+      "$HOME/.local/state/opencode-personal"
     ],
     "read": [
-      "~/.config/opencode-personal"
+      "$HOME/.config/opencode-personal"
     ],
   },
   "network": {

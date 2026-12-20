@@ -7,11 +7,14 @@
   },
   "filesystem": {
     "allow": [
-      "~/.local/share/opencode-work",
-      "~/.local/state/opencode-work"
+      "$HOME/.local/share/opencode-work",
+      "$HOME/.local/state/opencode-work"
     ],
     "read": [
-      "~/.config/opencode-work"
+      "$HOME/.config/opencode-work",
+
+      // Scala
+      "$HOME/dots-dhl/sbt"
     ]
   },
   "network": {
